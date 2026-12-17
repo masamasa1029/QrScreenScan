@@ -14,7 +14,7 @@ namespace QrScreenScan;
 internal static class Program
 {
     /// <summary>画面に表示するバージョン文字列です。</summary>
-    internal const string VersionText = "0.1.4";
+    internal const string VersionText = "0.1.5";
 
     /// <summary>
     /// アプリケーションを開始します。

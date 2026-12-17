@@ -77,12 +77,10 @@ internal sealed class MainForm : Form
         };
         Button regionCaptureButton = CreateButton("範囲選択して読み取る", async (_, _) => await StartRegionCaptureAsync());
         Button clipboardButton = CreateButton("クリップボード画像を読み取る", (_, _) => DecodeClipboardImage());
-        Button exitButton = CreateButton("終了", (_, _) => ExitApplication());
         actionButtonPanel.Controls.AddRange(new Control[]
         {
             regionCaptureButton,
             clipboardButton,
-            exitButton,
         });
         rootLayout.Controls.Add(actionButtonPanel, 0, 1);
 
