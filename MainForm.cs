@@ -23,6 +23,10 @@ internal sealed class MainForm : Form
     private readonly TextBox resultTextBox = new();
     private readonly Button openUrlButton = new();
     private readonly NotifyIcon trayIcon = new();
+    private readonly AppSettings settings = AppSettings.Load();
+    private readonly CheckBox stayInTrayCheckBox = new();
+    private readonly CheckBox autoCopyCheckBox = new();
+    private readonly ToolTip settingsToolTip = new();
 
     private bool exitRequested;
     private bool captureInProgress;
@@ -44,9 +48,10 @@ internal sealed class MainForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 5,
+            RowCount = 6,
             Padding = new Padding(14),
         };
+        rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -58,7 +63,7 @@ internal sealed class MainForm : Form
         {
             AutoSize = true,
             Text = "画面上のQRコードやバーコードを読み取ります。\r\n" +
-                   "ホットキーは Ctrl + Shift + Q です。読み取り結果は自動でコピーされます。",
+                   "ホットキーは Ctrl + Shift + Q です。",
             Margin = new Padding(0, 0, 0, 10),
         };
         rootLayout.Controls.Add(instructionLabel, 0, 0);
@@ -81,16 +86,53 @@ internal sealed class MainForm : Form
         });
         rootLayout.Controls.Add(actionButtonPanel, 0, 1);
 
+        FlowLayoutPanel settingsPanel = new()
+        {
+            AutoSize = true,
+            Dock = DockStyle.Fill,
+            WrapContents = true,
+            Margin = new Padding(0, 0, 0, 8),
+        };
+        stayInTrayCheckBox.Text = "タスクトレイに常駐";
+        stayInTrayCheckBox.AutoSize = true;
+        stayInTrayCheckBox.Checked = settings.StayInTray;
+        stayInTrayCheckBox.Margin = new Padding(0, 0, 16, 0);
+        settingsToolTip.SetToolTip(
+            stayInTrayCheckBox,
+            "閉じるボタンで終了せず、タスクトレイに残ります。");
+        stayInTrayCheckBox.CheckedChanged += (_, _) =>
+        {
+            settings.StayInTray = stayInTrayCheckBox.Checked;
+            settings.Save();
+            trayIcon.Visible = settings.StayInTray;
+            AppLog.Write($"setting changed: stayInTray={settings.StayInTray}");
+        };
+        autoCopyCheckBox.Text = "結果を自動コピー";
+        autoCopyCheckBox.AutoSize = true;
+        autoCopyCheckBox.Checked = settings.AutoCopyResult;
+        settingsToolTip.SetToolTip(
+            autoCopyCheckBox,
+            "読み取り成功時に結果をクリップボードへコピーします。");
+        autoCopyCheckBox.CheckedChanged += (_, _) =>
+        {
+            settings.AutoCopyResult = autoCopyCheckBox.Checked;
+            settings.Save();
+            AppLog.Write($"setting changed: autoCopyResult={settings.AutoCopyResult}");
+        };
+        settingsPanel.Controls.Add(stayInTrayCheckBox);
+        settingsPanel.Controls.Add(autoCopyCheckBox);
+        rootLayout.Controls.Add(settingsPanel, 0, 2);
+
         statusLabel.AutoSize = true;
         statusLabel.Text = "待機中です。";
         statusLabel.Margin = new Padding(0, 0, 0, 8);
-        rootLayout.Controls.Add(statusLabel, 0, 2);
+        rootLayout.Controls.Add(statusLabel, 0, 3);
 
         resultTextBox.Dock = DockStyle.Fill;
         resultTextBox.Multiline = true;
         resultTextBox.ScrollBars = ScrollBars.Vertical;
         resultTextBox.PlaceholderText = "読み取り結果がここに表示されます。";
-        rootLayout.Controls.Add(resultTextBox, 0, 3);
+        rootLayout.Controls.Add(resultTextBox, 0, 4);
 
         FlowLayoutPanel resultButtonPanel = new()
         {
@@ -106,7 +148,7 @@ internal sealed class MainForm : Form
         openUrlButton.Click += (_, _) => OpenResultUrl();
         resultButtonPanel.Controls.Add(copyButton);
         resultButtonPanel.Controls.Add(openUrlButton);
-        rootLayout.Controls.Add(resultButtonPanel, 0, 4);
+        rootLayout.Controls.Add(resultButtonPanel, 0, 5);
 
         SetupTrayIcon();
         AppLog.Write("application started");
@@ -148,12 +190,12 @@ internal sealed class MainForm : Form
     }
 
     /// <summary>
-    /// 閉じるボタンでは終了せず、タスクトレイへ隠れます。
-    /// 終了は「終了」ボタンかトレイメニューから行います。
+    /// 常駐設定がオンのときは、閉じるボタンでは終了せずタスクトレイへ隠れます。
+    /// オフのときはそのまま終了します。
     /// </summary>
     protected override void OnFormClosing(FormClosingEventArgs formClosingEventArgs)
     {
-        if (!exitRequested)
+        if (!exitRequested && settings.StayInTray)
         {
             formClosingEventArgs.Cancel = true;
             Hide();
@@ -217,7 +259,7 @@ internal sealed class MainForm : Form
         trayIcon.Icon = SystemIcons.Application;
         trayIcon.Text = "QrScreenScan (Ctrl+Shift+Q)";
         trayIcon.ContextMenuStrip = trayMenu;
-        trayIcon.Visible = true;
+        trayIcon.Visible = settings.StayInTray;
         trayIcon.DoubleClick += (_, _) => ShowMainForm();
     }
 
@@ -331,25 +373,38 @@ internal sealed class MainForm : Form
         if (outcome is null)
         {
             statusLabel.Text = $"{sourceName}からコードを見つけられませんでした。範囲を少し広げて試してください。";
-            trayIcon.ShowBalloonTip(
-                3000,
-                "QrScreenScan",
-                "コードを見つけられませんでした。",
-                ToolTipIcon.Warning);
+            ShowTrayBalloonTip("コードを見つけられませんでした。", ToolTipIcon.Warning);
             AppLog.Write($"decode not found: source={sourceName}");
             return;
         }
 
         resultTextBox.Text = outcome.Text;
-        statusLabel.Text = $"{sourceName}から {outcome.FormatName} を読み取り、結果をコピーしました。";
         openUrlButton.Enabled = TryGetHttpUrl(outcome.Text, out _);
-        Clipboard.SetText(outcome.Text);
-        trayIcon.ShowBalloonTip(
-            3000,
-            "QrScreenScan",
-            $"{outcome.FormatName}を読み取り、結果をコピーしました。",
-            ToolTipIcon.Info);
+        if (settings.AutoCopyResult)
+        {
+            Clipboard.SetText(outcome.Text);
+            statusLabel.Text = $"{sourceName}から {outcome.FormatName} を読み取り、結果をコピーしました。";
+            ShowTrayBalloonTip($"{outcome.FormatName}を読み取り、結果をコピーしました。", ToolTipIcon.Info);
+        }
+        else
+        {
+            statusLabel.Text = $"{sourceName}から {outcome.FormatName} を読み取りました。";
+            ShowTrayBalloonTip($"{outcome.FormatName}を読み取りました。", ToolTipIcon.Info);
+        }
         AppLog.Write($"decode succeeded: source={sourceName} format={outcome.FormatName} length={outcome.Text.Length}");
+    }
+
+    /// <summary>
+    /// 常駐設定がオンのときだけ、タスクトレイのバルーン通知を出します。
+    /// </summary>
+    private void ShowTrayBalloonTip(string balloonText, ToolTipIcon balloonIcon)
+    {
+        if (!settings.StayInTray)
+        {
+            return;
+        }
+
+        trayIcon.ShowBalloonTip(3000, "QrScreenScan", balloonText, balloonIcon);
     }
 
     /// <summary>
