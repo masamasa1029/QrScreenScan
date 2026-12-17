@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>QrScreenScan</AssemblyName>
+    <RootNamespace>QrScreenScan</RootNamespace>
+    <Version>0.1.0</Version>
+    <FileVersion>0.1.0.0</FileVersion>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <Product>QrScreenScan</Product>
+    <Description>画面上のQRコードとバーコードを範囲選択して読み取るWindowsユーティリティ</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- QRコードとバーコードの読み取り・生成に使うライブラリ -->
+    <PackageReference Include="ZXing.Net" Version="0.16.*" />
+  </ItemGroup>
+
+</Project>
