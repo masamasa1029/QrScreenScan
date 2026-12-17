@@ -300,39 +300,22 @@ internal sealed class MainForm : Form
 
     /// <summary>
     /// クリップボードに入っている画像を読み取ります。
-    /// Bitmap形式とPNG形式の両方を受け付けます。
+    /// コピー元のアプリで形式が違うため、取得はClipboardImageReaderに任せます。
     /// </summary>
     private void DecodeClipboardImage()
     {
-        IDataObject? clipboardData = Clipboard.GetDataObject();
-        Bitmap? clipboardBitmap = null;
-
-        if (clipboardData is not null && clipboardData.GetDataPresent(DataFormats.Bitmap))
+        bool imageFound = ClipboardImageReader.TryRead(
+            out Bitmap? clipboardBitmap,
+            out string usedFormatName,
+            out string availableFormatNames);
+        if (!imageFound || clipboardBitmap is null)
         {
-            if (clipboardData.GetData(DataFormats.Bitmap) is Image clipboardImage)
-            {
-                clipboardBitmap = new Bitmap(clipboardImage);
-            }
-        }
-        else if (clipboardData is not null && clipboardData.GetDataPresent("PNG"))
-        {
-            if (clipboardData.GetData("PNG") is MemoryStream pngStream)
-            {
-                using Bitmap pngBitmap = new(pngStream);
-                clipboardBitmap = new Bitmap(pngBitmap);
-            }
-        }
-
-        if (clipboardBitmap is null)
-        {
-            string formatNames = clipboardData is null
-                ? "-"
-                : string.Join(",", clipboardData.GetFormats());
             statusLabel.Text = "クリップボードに画像がありません。";
-            AppLog.Write($"clipboard image not found: formats={formatNames}");
+            AppLog.Write($"clipboard image not found: formats={availableFormatNames}");
             return;
         }
 
+        AppLog.Write($"clipboard image retrieved: format={usedFormatName}");
         using (clipboardBitmap)
         {
             DecodeOutcome? outcome = BarcodeDecoder.TryDecode(clipboardBitmap);

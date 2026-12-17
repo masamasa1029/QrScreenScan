@@ -14,7 +14,7 @@ namespace QrScreenScan;
 internal static class Program
 {
     /// <summary>画面に表示するバージョン文字列です。</summary>
-    internal const string VersionText = "0.1.1";
+    internal const string VersionText = "0.1.2";
 
     /// <summary>
     /// アプリケーションを開始します。
@@ -49,6 +49,29 @@ internal static class Program
                 : "QrScreenScan test https://example.com/";
             using Bitmap sampleBitmap = BarcodeImageFactory.CreateQrCodeBitmap(sampleText, 640);
             sampleBitmap.Save(arguments[1], ImageFormat.Png);
+            return;
+        }
+
+        if (arguments.Length > 1 && arguments[0] == "--decode-clipboard")
+        {
+            bool imageFound = ClipboardImageReader.TryRead(
+                out Bitmap? clipboardBitmap,
+                out string usedFormatName,
+                out string availableFormatNames);
+            DecodeOutcome? outcome = null;
+            if (imageFound && clipboardBitmap is not null)
+            {
+                using (clipboardBitmap)
+                {
+                    outcome = BarcodeDecoder.TryDecode(clipboardBitmap);
+                }
+            }
+
+            string resultText = outcome is null
+                ? $"NOT_FOUND used={usedFormatName} formats={availableFormatNames}"
+                : $"{outcome.FormatName}\t{outcome.Text} used={usedFormatName} formats={availableFormatNames}";
+            File.WriteAllText(arguments[1], resultText);
+            Environment.ExitCode = outcome is null ? 2 : 0;
             return;
         }
 
@@ -107,39 +130,75 @@ internal static class SelfTest
     }
 
     /// <summary>
-    /// QR画像をクリップボードへ入れて読み戻し、形式と読み取り結果を記録します。
+    /// 他のアプリがコピーした状況を再現し、PNG形式だけ・DIB形式だけの
+    /// クリップボードからQRコードを読み戻せるか確認します。
     /// </summary>
     /// <param name="resultFilePath">結果を書き出すテキストファイルのパスです。</param>
-    /// <returns>クリップボードからQRコードを読み戻せたらtrueです。</returns>
+    /// <returns>どちらの形式でも読み戻せたらtrueです。</returns>
     internal static bool RunClipboardTest(string resultFilePath)
     {
         const string expectedText = "QrScreenScan clipboard test";
         using Bitmap qrBitmap = BarcodeImageFactory.CreateQrCodeBitmap(expectedText, 420);
+        List<string> resultLines = new();
 
-        DataObject clipboardData = new();
-        clipboardData.SetImage(qrBitmap);
-        using MemoryStream pngStream = new();
-        qrBitmap.Save(pngStream, ImageFormat.Png);
-        pngStream.Position = 0;
-        clipboardData.SetData("PNG", pngStream);
-        Clipboard.SetDataObject(clipboardData, copy: true);
+        bool pngPassed = CheckClipboardFormat(
+            resultLines, "png_only", expectedText, () =>
+            {
+                DataObject clipboardData = new();
+                MemoryStream pngStream = new();
+                qrBitmap.Save(pngStream, ImageFormat.Png);
+                pngStream.Position = 0;
+                clipboardData.SetData("PNG", pngStream);
+                return clipboardData;
+            });
 
-        IDataObject? readData = Clipboard.GetDataObject();
-        string formatNames = readData is null ? "-" : string.Join(",", readData.GetFormats());
+        bool dibPassed = CheckClipboardFormat(
+            resultLines, "dib_only", expectedText, () =>
+            {
+                // BMPファイルからファイルヘッダー (14バイト) を除くとDIB形式になる。
+                using MemoryStream bitmapFileStream = new();
+                qrBitmap.Save(bitmapFileStream, ImageFormat.Bmp);
+                byte[] bitmapFileBytes = bitmapFileStream.ToArray();
+                MemoryStream dibStream = new(
+                    bitmapFileBytes, 14, bitmapFileBytes.Length - 14);
+                DataObject clipboardData = new();
+                clipboardData.SetData(DataFormats.Dib, dibStream);
+                return clipboardData;
+            });
+
+        bool passed = pngPassed && dibPassed;
+        resultLines.Add(passed ? "CLIPBOARD_PASSED" : "CLIPBOARD_FAILED");
+        File.WriteAllLines(resultFilePath, resultLines);
+        return passed;
+    }
+
+    /// <summary>
+    /// 指定した形式だけでクリップボードへ入れて、読み戻し結果を記録します。
+    /// </summary>
+    private static bool CheckClipboardFormat(
+        List<string> resultLines,
+        string testName,
+        string expectedText,
+        Func<DataObject> createClipboardData)
+    {
+        Clipboard.SetDataObject(createClipboardData(), copy: true);
+        bool imageFound = ClipboardImageReader.TryRead(
+            out Bitmap? clipboardBitmap,
+            out string usedFormatName,
+            out string availableFormatNames);
         DecodeOutcome? outcome = null;
-        if (readData is not null && readData.GetData(DataFormats.Bitmap) is Image clipboardImage)
+        if (imageFound && clipboardBitmap is not null)
         {
-            using Bitmap clipboardBitmap = new(clipboardImage);
-            outcome = BarcodeDecoder.TryDecode(clipboardBitmap);
+            using (clipboardBitmap)
+            {
+                outcome = BarcodeDecoder.TryDecode(clipboardBitmap);
+            }
         }
 
         bool passed = outcome is not null && outcome.Text == expectedText;
-        File.WriteAllLines(resultFilePath, new[]
-        {
-            $"formats={formatNames}",
-            $"decoded={outcome?.Text ?? "-"}",
-            passed ? "CLIPBOARD_PASSED" : "CLIPBOARD_FAILED",
-        });
+        resultLines.Add(
+            $"{testName}: {(passed ? "OK" : "NG")} used={usedFormatName} " +
+            $"formats={availableFormatNames} decoded={outcome?.Text ?? "-"}");
         return passed;
     }
 

@@ -58,4 +58,5 @@ dotnet build -c Release
 QrScreenScan.exe --selftest selftest-result.txt
 QrScreenScan.exe --make-sample sample.png "https://example.com/"
 QrScreenScan.exe --decode-image sample.png
+QrScreenScan.exe --decode-clipboard clipboard-result.txt
 ```
