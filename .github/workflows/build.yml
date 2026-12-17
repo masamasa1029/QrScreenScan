@@ -1,0 +1,87 @@
+# GitHub Actions で QrScreenScan をリリースビルドするワークフロー。
+#
+# 起動方法: GitHub のリポジトリページで Actions タブ →
+# 「Build Release」→「Run workflow」ボタン。任意のタイミングで手動実行できる
+# (workflow_dispatch)。push では自動実行しない。
+#
+# 成果物: GitHub Releases に QrScreenScan_v<バージョン>.zip
+# (.NET ランタイム込み圧縮単一 exe と README) が添付される。
+# 同じバージョンで再実行した場合は、既存リリースの zip を上書きする。
+
+name: Build Release
+
+on:
+  workflow_dispatch:
+
+# リリース作成と zip 添付に書き込み権限が要る。
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: ソースを取得
+        uses: actions/checkout@v4
+
+      - name: .NET 10 SDK をセットアップ
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      # 自己完結型・圧縮単一 exe として発行する (build.ps1 と同じ条件)。
+      - name: Release ビルド (単一 exe 発行)
+        shell: pwsh
+        run: |
+          dotnet publish `
+            -c Release `
+            -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item publish\QrScreenScan.exe | Select-Object FullName, Length
+
+      # GUI なしで QR・反転 QR・EAN-13 の読み戻しを確認する。
+      - name: セルフテスト
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath .\publish\QrScreenScan.exe `
+            -ArgumentList "--selftest", "selftest-result.txt" -Wait -PassThru
+          Get-Content selftest-result.txt -Encoding UTF8
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+
+      - name: バージョン付き zip を作る
+        id: package
+        shell: pwsh
+        run: |
+          [xml]$projectXml = Get-Content QrScreenScan.csproj
+          $version = $projectXml.Project.PropertyGroup.Version
+          $zipName = "QrScreenScan_v$version.zip"
+          Compress-Archive -Path publish\QrScreenScan.exe, README.md `
+            -DestinationPath $zipName -Force
+          Get-Item $zipName | Select-Object FullName, Length
+          "zip_name=$zipName" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      # Artifacts は 90 日で消える一時置き場なので、Releases に添付する。
+      # gh コマンドはランナーに最初から入っている。
+      - name: zip を GitHub Releases に添付
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP_NAME: ${{ steps.package.outputs.zip_name }}
+          VERSION: ${{ steps.package.outputs.version }}
+        run: |
+          $tagName = "v$env:VERSION"
+          gh release view $tagName *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tagName $env:ZIP_NAME --clobber
+          } else {
+            gh release create $tagName $env:ZIP_NAME `
+              --title "QrScreenScan $tagName" `
+              --notes "画面上のQRコードとバーコードを範囲選択して読み取るWindowsユーティリティ $tagName (.NETランタイム込み単一exe)"
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
