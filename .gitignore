@@ -4,3 +4,4 @@ publish/
 *.user
 selftest-result.txt
 *.result.txt
+release-download/

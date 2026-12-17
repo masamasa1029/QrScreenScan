@@ -12,7 +12,6 @@
 その他の機能:
 
 - クリップボードに入っている画像からの読み取り
-- テスト用QRコードの表示
 - 結果がURLの場合に既定のブラウザで開く
 - タスクトレイ常駐（閉じるボタンでは終了せず、トレイへ隠れます）
 
@@ -39,6 +38,19 @@ dotnet build -c Release
 ```
 
 `publish\QrScreenScan.exe` が生成されます。
+
+## 動作テスト
+
+リポジトリ内の `test-assets/sample-qr.png` がテスト用QRコードです
+(内容: `QrScreenScan test https://example.com/`)。
+
+1. Windows標準のフォトやペイントで `sample-qr.png` を開きます。
+2. QrScreenScanで `Ctrl + Shift + Q` を押し、QRコードをドラッグで囲みます。
+3. `QrScreenScan test https://example.com/` と読み取れれば正常です。
+
+クリップボード画像の読み取りを試す場合は、ペイントで画像を開いて
+全選択 (Ctrl + A) してからコピー (Ctrl + C) し、
+「クリップボード画像を読み取る」ボタンを押してください。
 
 ## 検証用コマンド
 

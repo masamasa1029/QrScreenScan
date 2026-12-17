@@ -8,9 +8,9 @@
     <Nullable>enable</Nullable>
     <AssemblyName>QrScreenScan</AssemblyName>
     <RootNamespace>QrScreenScan</RootNamespace>
-    <Version>0.1.0</Version>
-    <FileVersion>0.1.0.0</FileVersion>
-    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <Version>0.1.1</Version>
+    <FileVersion>0.1.1.0</FileVersion>
+    <AssemblyVersion>0.1.1.0</AssemblyVersion>
     <Product>QrScreenScan</Product>
     <Description>画面上のQRコードとバーコードを範囲選択して読み取るWindowsユーティリティ</Description>
   </PropertyGroup>

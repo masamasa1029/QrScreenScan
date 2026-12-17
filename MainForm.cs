@@ -8,7 +8,7 @@ namespace QrScreenScan;
 
 /// <summary>
 /// QrScreenScanのメイン画面です。範囲選択、クリップボード画像の読み取り、
-/// テスト用QRコードの表示、結果のコピーとURLを開く操作を提供します。
+/// 結果のコピーとURLを開く操作を提供します。
 /// </summary>
 internal sealed class MainForm : Form
 {
@@ -28,7 +28,6 @@ internal sealed class MainForm : Form
     private bool captureInProgress;
     private bool hotKeyRegistered;
     private bool trayHintShown;
-    private Form? sampleForm;
 
     /// <summary>
     /// メイン画面の部品を組み立てます。
@@ -73,13 +72,11 @@ internal sealed class MainForm : Form
         };
         Button regionCaptureButton = CreateButton("範囲選択して読み取る", async (_, _) => await StartRegionCaptureAsync());
         Button clipboardButton = CreateButton("クリップボード画像を読み取る", (_, _) => DecodeClipboardImage());
-        Button sampleButton = CreateButton("テスト用QRを表示", (_, _) => ShowSampleForm());
         Button exitButton = CreateButton("終了", (_, _) => ExitApplication());
         actionButtonPanel.Controls.AddRange(new Control[]
         {
             regionCaptureButton,
             clipboardButton,
-            sampleButton,
             exitButton,
         });
         rootLayout.Controls.Add(actionButtonPanel, 0, 1);
@@ -418,71 +415,6 @@ internal sealed class MainForm : Form
         }
 
         return isUrl;
-    }
-
-    /// <summary>
-    /// 読み取りテスト用のQRコードを表示する小さな画面を開きます。
-    /// </summary>
-    private void ShowSampleForm()
-    {
-        if (sampleForm is { IsDisposed: false })
-        {
-            sampleForm.Show();
-            sampleForm.Activate();
-            return;
-        }
-
-        const string sampleText = "QrScreenScan test https://example.com/";
-        Bitmap sampleBitmap = BarcodeImageFactory.CreateQrCodeBitmap(sampleText, 420);
-
-        sampleForm = new Form
-        {
-            Text = "QrScreenScan テスト用QR",
-            StartPosition = FormStartPosition.CenterScreen,
-            ClientSize = new Size(460, 560),
-            Font = Font,
-        };
-
-        PictureBox samplePictureBox = new()
-        {
-            Dock = DockStyle.Top,
-            Height = 440,
-            SizeMode = PictureBoxSizeMode.Zoom,
-            Image = sampleBitmap,
-        };
-        Label sampleLabel = new()
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            Padding = new Padding(12, 8, 12, 4),
-            Text = "このQRコードをCtrl+Shift+Qで範囲選択して読み取ってください。\r\n" +
-                   $"内容: {sampleText}",
-        };
-        Button copySampleImageButton = CreateButton("QR画像をクリップボードへコピー", (_, _) =>
-        {
-            // Bitmap形式に加えてPNG形式も入れておくと、受け取る側のアプリで扱いやすい。
-            DataObject clipboardData = new();
-            clipboardData.SetImage(sampleBitmap);
-            using MemoryStream pngStream = new();
-            sampleBitmap.Save(pngStream, System.Drawing.Imaging.ImageFormat.Png);
-            pngStream.Position = 0;
-            clipboardData.SetData("PNG", pngStream);
-            Clipboard.SetDataObject(clipboardData, copy: true);
-            statusLabel.Text = "テスト用QR画像をクリップボードへコピーしました。";
-            AppLog.Write("sample QR image copied to clipboard");
-        });
-        copySampleImageButton.Dock = DockStyle.Top;
-
-        sampleForm.Controls.Add(copySampleImageButton);
-        sampleForm.Controls.Add(sampleLabel);
-        sampleForm.Controls.Add(samplePictureBox);
-        sampleForm.FormClosed += (_, _) =>
-        {
-            sampleBitmap.Dispose();
-            sampleForm = null;
-        };
-        sampleForm.Show();
-        AppLog.Write("sample QR shown");
     }
 
     /// <summary>
