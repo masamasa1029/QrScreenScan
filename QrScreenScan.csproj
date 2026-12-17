@@ -8,12 +8,18 @@
     <Nullable>enable</Nullable>
     <AssemblyName>QrScreenScan</AssemblyName>
     <RootNamespace>QrScreenScan</RootNamespace>
-    <Version>0.1.5</Version>
-    <FileVersion>0.1.5.0</FileVersion>
-    <AssemblyVersion>0.1.5.0</AssemblyVersion>
+    <Version>0.1.6</Version>
+    <FileVersion>0.1.6.0</FileVersion>
+    <AssemblyVersion>0.1.6.0</AssemblyVersion>
     <Product>QrScreenScan</Product>
     <Description>画面上のQRコードとバーコードを範囲選択して読み取るWindowsユーティリティ</Description>
+    <ApplicationIcon>app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- トレイアイコンとウィンドウアイコンに使うため、exeへ埋め込む -->
+    <EmbeddedResource Include="app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- QRコードとバーコードの読み取り・生成に使うライブラリ -->

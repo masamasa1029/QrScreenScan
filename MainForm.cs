@@ -43,6 +43,7 @@ internal sealed class MainForm : Form
         ClientSize = new Size(580, 440);
         MinimumSize = new Size(500, 380);
         Font = new Font("Yu Gothic UI", 10);
+        Icon = LoadApplicationIcon();
 
         TableLayoutPanel rootLayout = new()
         {
@@ -254,11 +255,21 @@ internal sealed class MainForm : Form
         trayMenu.Items.Add(new ToolStripSeparator());
         trayMenu.Items.Add("終了", null, (_, _) => ExitApplication());
 
-        trayIcon.Icon = SystemIcons.Application;
+        trayIcon.Icon = LoadApplicationIcon();
         trayIcon.Text = "QrScreenScan (Ctrl+Shift+Q)";
         trayIcon.ContextMenuStrip = trayMenu;
         trayIcon.Visible = settings.StayInTray;
         trayIcon.DoubleClick += (_, _) => ShowMainForm();
+    }
+
+    /// <summary>
+    /// exeへ埋め込んだアプリアイコンを読み込みます。
+    /// </summary>
+    private static Icon LoadApplicationIcon()
+    {
+        using Stream? iconStream = typeof(MainForm).Assembly
+            .GetManifestResourceStream("QrScreenScan.app.ico");
+        return iconStream is null ? SystemIcons.Application : new Icon(iconStream);
     }
 
     /// <summary>
