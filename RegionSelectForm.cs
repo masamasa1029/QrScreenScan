@@ -23,6 +23,10 @@ internal sealed class RegionSelectForm : Form
     {
         this.screenshotBitmap = screenshotBitmap;
 
+        // 範囲選択は仮想スクリーンの物理ピクセル座標で扱うため、
+        // DPIによる自動拡大の対象から外して座標系を変えない。
+        AutoScaleMode = AutoScaleMode.None;
+
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         Bounds = SystemInformation.VirtualScreen;

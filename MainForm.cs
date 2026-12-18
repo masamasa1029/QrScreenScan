@@ -38,6 +38,18 @@ internal sealed class MainForm : Form
     /// </summary>
     internal MainForm()
     {
+        // 部品を組み立て終わるまでレイアウトを止める。止めないと、
+        // 下の基準設定の瞬間に自動スケーリングが走って基準値が
+        // 実行時のDPIへ上書きされ、ウィンドウが拡大されなくなる。
+        SuspendLayout();
+
+        // この画面はコードで組み立てるため、デザイナーが通常書く
+        // 「設計時の基準」を明示する。96dpi (拡大率100%) を基準にすると、
+        // 4Kなど高DPI環境ではウィンドウ自体もフォントと同じ倍率で
+        // 拡大され、文字だけが大きくなって右へはみ出す崩れを防げる。
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
+
         Text = $"QrScreenScan v{Program.VersionText}";
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(580, 440);
@@ -58,11 +70,15 @@ internal sealed class MainForm : Form
         rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         rootLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         rootLayout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        // 列は常に画面幅いっぱいに広げ、ラベルの折り返し幅を決める。
+        rootLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         Controls.Add(rootLayout);
 
         Label instructionLabel = new()
         {
             AutoSize = true,
+            // 左右両方へ固定すると列幅で折り返し、右へはみ出さない。
+            Anchor = AnchorStyles.Left | AnchorStyles.Right,
             Text = "画面上のQRコードやバーコードを読み取ります。\r\n" +
                    "ホットキーは Ctrl + Shift + Q です。",
             Margin = new Padding(0, 0, 0, 10),
@@ -123,6 +139,8 @@ internal sealed class MainForm : Form
         rootLayout.Controls.Add(settingsPanel, 0, 2);
 
         statusLabel.AutoSize = true;
+        // 長い結果メッセージでも列幅で折り返し、右へはみ出さない。
+        statusLabel.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         statusLabel.Text = "待機中です。";
         statusLabel.Margin = new Padding(0, 0, 0, 8);
         rootLayout.Controls.Add(statusLabel, 0, 3);
@@ -143,11 +161,17 @@ internal sealed class MainForm : Form
         Button copyButton = CreateButton("結果をコピー", (_, _) => CopyResultText());
         openUrlButton.Text = "URLを開く";
         openUrlButton.AutoSize = true;
+        openUrlButton.AutoSizeMode = AutoSizeMode.GrowAndShrink;
         openUrlButton.Enabled = false;
         openUrlButton.Click += (_, _) => OpenResultUrl();
         resultButtonPanel.Controls.Add(copyButton);
         resultButtonPanel.Controls.Add(openUrlButton);
         rootLayout.Controls.Add(resultButtonPanel, 0, 5);
+
+        // 組み立てが終わったのでレイアウトを再開する。この時点で
+        // 96dpi基準との比ぶん、ウィンドウと部品がまとめて拡大される。
+        ResumeLayout(false);
+        PerformLayout();
 
         SetupTrayIcon();
         AppLog.Write("application started");
@@ -237,6 +261,10 @@ internal sealed class MainForm : Form
         {
             Text = buttonText,
             AutoSize = true,
+            // 既定のGrowOnlyだと、高DPIで組み立て時に実測された大きさが
+            // 自動スケーリングで更に拡大され、ボタンが膨らんでしまう。
+            // GrowAndShrinkなら実行時の文字サイズに合わせて縮み直す。
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Padding = new Padding(8, 4, 8, 4),
             Margin = new Padding(0, 0, 8, 6),
         };
