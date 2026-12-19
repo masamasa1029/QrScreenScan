@@ -6,10 +6,10 @@
 #
 # 成果物: GitHub Releases に次の2つの zip が添付される。
 # - QrScreenScan_v<バージョン>.zip
-#   (.NET ランタイム込み圧縮単一 exe と README。約50MB)
-# - QrScreenScan_v<バージョン>_framework-dependent.zip
 #   (ランタイム依存の単一 exe と README。約0.8MB。
 #    実行には .NET 10 Desktop Runtime が必要)
+# - QrScreenScan_v<バージョン>_self-contained.zip
+#   (.NET ランタイム込み圧縮単一 exe と README。約50MB)
 # 同じバージョンで再実行した場合は、既存リリースの zip を上書きする。
 #
 # リリースノートの「変更点」は、前回タグ以降のコミット件名から
@@ -95,15 +95,16 @@ jobs:
         run: |
           [xml]$projectXml = Get-Content QrScreenScan.csproj
           $version = $projectXml.Project.PropertyGroup.Version
+          # 通常名はランタイム依存版、ランタイム内包版は別名にする。
           $zipName = "QrScreenScan_v$version.zip"
-          Compress-Archive -Path publish\QrScreenScan.exe, README.md `
-            -DestinationPath $zipName -Force
-          $fdZipName = "QrScreenScan_v${version}_framework-dependent.zip"
           Compress-Archive -Path publish-fd\QrScreenScan.exe, README.md `
-            -DestinationPath $fdZipName -Force
-          Get-Item $zipName, $fdZipName | Select-Object FullName, Length
+            -DestinationPath $zipName -Force
+          $selfContainedZipName = "QrScreenScan_v${version}_self-contained.zip"
+          Compress-Archive -Path publish\QrScreenScan.exe, README.md `
+            -DestinationPath $selfContainedZipName -Force
+          Get-Item $zipName, $selfContainedZipName | Select-Object FullName, Length
           "zip_name=$zipName" >> $env:GITHUB_OUTPUT
-          "fd_zip_name=$fdZipName" >> $env:GITHUB_OUTPUT
+          "self_contained_zip_name=$selfContainedZipName" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
 
       # リリースノートを作る。変更点は入力があればそれを使い、
@@ -148,8 +149,8 @@ jobs:
             "",
             "## 配布形式",
             "",
-            "- ``QrScreenScan_v$env:VERSION.zip``: .NETランタイム込み単一exe",
-            "- ``QrScreenScan_v${env:VERSION}_framework-dependent.zip``: ランタイム依存版 (実行には.NET 10 Desktop Runtimeが必要)"
+            "- ``QrScreenScan_v$env:VERSION.zip``: ランタイム依存版 (実行には.NET 10 Desktop Runtimeが必要)",
+            "- ``QrScreenScan_v${env:VERSION}_self-contained.zip``: .NETランタイム込み単一exe"
           )
           Set-Content -Path release-notes.md -Value $noteLines -Encoding utf8
           Get-Content release-notes.md -Encoding UTF8
@@ -161,18 +162,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ZIP_NAME: ${{ steps.package.outputs.zip_name }}
-          FD_ZIP_NAME: ${{ steps.package.outputs.fd_zip_name }}
+          SELF_CONTAINED_ZIP_NAME: ${{ steps.package.outputs.self_contained_zip_name }}
           VERSION: ${{ steps.package.outputs.version }}
         run: |
           $tagName = "v$env:VERSION"
           gh release view $tagName *> $null
           if ($LASTEXITCODE -eq 0) {
             # 再実行時は zip の上書きに加えて、ノートも最新化する。
-            gh release upload $tagName $env:ZIP_NAME $env:FD_ZIP_NAME --clobber
+            gh release upload $tagName $env:ZIP_NAME $env:SELF_CONTAINED_ZIP_NAME --clobber
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             gh release edit $tagName --notes-file release-notes.md
           } else {
-            gh release create $tagName $env:ZIP_NAME $env:FD_ZIP_NAME `
+            gh release create $tagName $env:ZIP_NAME $env:SELF_CONTAINED_ZIP_NAME `
               --title "QrScreenScan $tagName" `
               --notes-file release-notes.md
           }

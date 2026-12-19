@@ -21,8 +21,8 @@
 
 GitHub Releases には2種類の zip があります。
 
-- `QrScreenScan_v<バージョン>.zip`: .NETランタイム込みの単一exe（約50MB）。追加のインストールなしで動きます
-- `QrScreenScan_v<バージョン>_framework-dependent.zip`: ランタイム依存版の単一exe（約0.8MB）。実行には [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0) が必要です
+- `QrScreenScan_v<バージョン>.zip`: ランタイム依存版の単一exe（約0.8MB）。実行には [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0) が必要です
+- `QrScreenScan_v<バージョン>_self-contained.zip`: .NETランタイム込みの単一exe（約50MB）。追加のインストールなしで動きます
 
 ## プライバシー
 
