@@ -4,8 +4,12 @@
 # 「Build Release」→「Run workflow」ボタン。任意のタイミングで手動実行できる
 # (workflow_dispatch)。push では自動実行しない。
 #
-# 成果物: GitHub Releases に QrScreenScan_v<バージョン>.zip
-# (.NET ランタイム込み圧縮単一 exe と README) が添付される。
+# 成果物: GitHub Releases に次の2つの zip が添付される。
+# - QrScreenScan_v<バージョン>.zip
+#   (.NET ランタイム込み圧縮単一 exe と README。約50MB)
+# - QrScreenScan_v<バージョン>_framework-dependent.zip
+#   (ランタイム依存の単一 exe と README。約0.8MB。
+#    実行には .NET 10 Desktop Runtime が必要)
 # 同じバージョンで再実行した場合は、既存リリースの zip を上書きする。
 
 name: Build Release
@@ -44,7 +48,22 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-Item publish\QrScreenScan.exe | Select-Object FullName, Length
 
+      # ランタイム依存の単一 exe も発行する。圧縮は自己完結型でしか
+      # 使えないため付けない。実行には .NET 10 Desktop Runtime が要る。
+      - name: Release ビルド (ランタイム依存・単一 exe 発行)
+        shell: pwsh
+        run: |
+          dotnet publish `
+            -c Release `
+            -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -o publish-fd
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-Item publish-fd\QrScreenScan.exe | Select-Object FullName, Length
+
       # GUI なしで QR・反転 QR・EAN-13 の読み戻しを確認する。
+      # 両方の発行形式で実行する。
       - name: セルフテスト
         shell: pwsh
         run: |
@@ -52,6 +71,10 @@ jobs:
             -ArgumentList "--selftest", "selftest-result.txt" -Wait -PassThru
           Get-Content selftest-result.txt -Encoding UTF8
           if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+          $fdProcess = Start-Process -FilePath .\publish-fd\QrScreenScan.exe `
+            -ArgumentList "--selftest", "selftest-fd-result.txt" -Wait -PassThru
+          Get-Content selftest-fd-result.txt -Encoding UTF8
+          if ($fdProcess.ExitCode -ne 0) { exit $fdProcess.ExitCode }
 
       - name: バージョン付き zip を作る
         id: package
@@ -62,8 +85,12 @@ jobs:
           $zipName = "QrScreenScan_v$version.zip"
           Compress-Archive -Path publish\QrScreenScan.exe, README.md `
             -DestinationPath $zipName -Force
-          Get-Item $zipName | Select-Object FullName, Length
+          $fdZipName = "QrScreenScan_v${version}_framework-dependent.zip"
+          Compress-Archive -Path publish-fd\QrScreenScan.exe, README.md `
+            -DestinationPath $fdZipName -Force
+          Get-Item $zipName, $fdZipName | Select-Object FullName, Length
           "zip_name=$zipName" >> $env:GITHUB_OUTPUT
+          "fd_zip_name=$fdZipName" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
 
       # Artifacts は 90 日で消える一時置き場なので、Releases に添付する。
@@ -73,15 +100,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ZIP_NAME: ${{ steps.package.outputs.zip_name }}
+          FD_ZIP_NAME: ${{ steps.package.outputs.fd_zip_name }}
           VERSION: ${{ steps.package.outputs.version }}
         run: |
           $tagName = "v$env:VERSION"
           gh release view $tagName *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tagName $env:ZIP_NAME --clobber
+            gh release upload $tagName $env:ZIP_NAME $env:FD_ZIP_NAME --clobber
           } else {
-            gh release create $tagName $env:ZIP_NAME `
+            gh release create $tagName $env:ZIP_NAME $env:FD_ZIP_NAME `
               --title "QrScreenScan $tagName" `
-              --notes "画面上のQRコードとバーコードを範囲選択して読み取るWindowsユーティリティ $tagName (.NETランタイム込み単一exe)"
+              --notes "画面上のQRコードとバーコードを範囲選択して読み取るWindowsユーティリティ $tagName。QrScreenScan_v$env:VERSION.zip は.NETランタイム込み単一exe、QrScreenScan_v${env:VERSION}_framework-dependent.zip はランタイム依存版 (実行には.NET 10 Desktop Runtimeが必要) です。"
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

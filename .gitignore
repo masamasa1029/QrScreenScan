@@ -1,7 +1,9 @@
 bin/
 obj/
 publish/
+publish-fd/
 *.user
 selftest-result.txt
+selftest-fd-result.txt
 *.result.txt
 release-download/

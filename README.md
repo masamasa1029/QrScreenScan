@@ -17,6 +17,13 @@
 
 対応形式はQRコード、Data Matrix、Aztec、PDF417、EAN-13、EAN-8、UPC-A、UPC-E、Code 128、Code 39、Code 93、ITF、Codabarです。黒地に白の反転QRコードにも対応します。
 
+## 配布形式
+
+GitHub Releases には2種類の zip があります。
+
+- `QrScreenScan_v<バージョン>.zip`: .NETランタイム込みの単一exe（約50MB）。追加のインストールなしで動きます
+- `QrScreenScan_v<バージョン>_framework-dependent.zip`: ランタイム依存版の単一exe（約0.8MB）。実行には [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/ja-jp/download/dotnet/10.0) が必要です
+
 ## プライバシー
 
 - 通信はしません。
